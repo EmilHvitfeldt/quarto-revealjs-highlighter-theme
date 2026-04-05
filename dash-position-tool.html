@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dash Position Tool</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    h1 { margin-bottom: 20px; font-size: 1.5rem; }
+    .controls {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    select, button {
+      padding: 8px 16px;
+      border-radius: 6px;
+      border: none;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    select { background: #2d2d44; color: #eee; }
+    button { background: #4a90d9; color: white; }
+    button:hover { background: #3a7bc8; }
+    button.danger { background: #d94a4a; }
+    button.success { background: #4ad97a; color: #1a1a2e; }
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 1000;
+      justify-content: center;
+      align-items: center;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal {
+      background: #2d2d44;
+      border-radius: 12px;
+      padding: 24px;
+      width: 90%;
+      max-width: 800px;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .modal h2 { margin-bottom: 16px; }
+    .modal textarea {
+      flex: 1;
+      min-height: 400px;
+      background: #1a1a2e;
+      border: 1px solid #444;
+      border-radius: 6px;
+      color: #eee;
+      font-family: monospace;
+      font-size: 12px;
+      padding: 12px;
+      resize: vertical;
+    }
+    .modal-buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+      justify-content: flex-end;
+    }
+    .workspace {
+      display: flex;
+      gap: 20px;
+    }
+    .slide-container {
+      flex: 1;
+      aspect-ratio: 1.78;
+      max-width: 900px;
+      background: #fff;
+      border-radius: 8px;
+      position: relative;
+      overflow: visible;
+    }
+    .paper {
+      position: absolute;
+      width: 92%;
+      height: 86%;
+      left: 4%;
+      top: 6%;
+      background: rgba(253, 252, 250, 0.5);
+      border: 2px dashed #888;
+      border-radius: 4px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1), 0 8px 24px rgba(0,0,0,0.15);
+      pointer-events: none;
+      z-index: 10;
+    }
+    .dash-element {
+      position: absolute;
+      cursor: move;
+      border: 2px solid transparent;
+      border-radius: 4px;
+      transition: border-color 0.2s;
+    }
+    .dash-element:hover { border-color: rgba(74, 144, 217, 0.5); }
+    .dash-element.selected { border-color: #4a90d9; }
+    .dash-element.dragging { opacity: 0.8; z-index: 100; }
+    .output-panel {
+      width: 450px;
+      background: #2d2d44;
+      border-radius: 8px;
+      padding: 15px;
+      max-height: 700px;
+      overflow-y: auto;
+    }
+    .output-panel h3 { margin-bottom: 10px; font-size: 1rem; }
+    .output-panel pre {
+      background: #1a1a2e;
+      padding: 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      line-height: 1.4;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .element-info {
+      margin-top: 15px;
+      padding: 10px;
+      background: #1a1a2e;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    .element-info p { margin: 5px 0; }
+    .color-dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .add-controls {
+      margin-top: 15px;
+      padding-top: 15px;
+      border-top: 1px solid #444;
+    }
+    .add-controls label { display: block; margin: 8px 0 4px; font-size: 12px; }
+    .add-controls select, .add-controls input {
+      width: 100%;
+      padding: 6px;
+      margin-bottom: 5px;
+    }
+    .add-controls input { background: #1a1a2e; color: #eee; border: 1px solid #444; border-radius: 4px; }
+    .note {
+      background: #3d3d5c;
+      padding: 10px;
+      border-radius: 6px;
+      margin-bottom: 15px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .note strong { color: #4ad97a; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Dash Position Tool (Paper-Relative)</h1>
+
+    <div class="controls">
+      <select id="theme-select">
+        <option value="1">Theme 1: Scattered Dashes</option>
+        <option value="2">Theme 2: Shapes Only</option>
+        <option value="3">Theme 3: Diagonal Pattern</option>
+        <option value="4">Theme 4: Frame Border</option>
+        <option value="5">Theme 5: Vertical Emphasis</option>
+        <option value="6">Theme 6: Warm Colors</option>
+        <option value="7">Theme 7: Cool Colors</option>
+        <option value="8">Theme 8: Confetti</option>
+        <option value="9">Theme 9: Circular</option>
+        <option value="10">Theme 10: Top Heavy</option>
+        <option value="11">Theme 11: Bottom Heavy</option>
+        <option value="12">Theme 12: Corners</option>
+        <option value="13">Theme 13: Rainbow Sides</option>
+      </select>
+      <button onclick="copyToClipboard()">Copy JS</button>
+      <button onclick="openJsModal()" class="success">Load from JS</button>
+      <button onclick="resetPositions()" class="danger">Reset</button>
+    </div>
+
+    <div class="workspace">
+      <div class="slide-container" id="slide">
+        <div class="paper"></div>
+      </div>
+
+      <div class="output-panel">
+        <div class="note">
+          <strong>Paper-Relative Positioning:</strong> Elements are positioned relative to the paper edges using percentages. Negative values extend outside the paper. The JS updates pixel positions on resize to keep decorations locked to the paper.
+        </div>
+
+        <h3>JavaScript Output</h3>
+        <pre id="js-output"></pre>
+
+        <div class="element-info" id="element-info">
+          <p>Click an element to see its properties</p>
+        </div>
+
+        <div class="add-controls">
+          <h3>Add Element</h3>
+          <label>Type</label>
+          <select id="add-type">
+            <option value="dash">Dash</option>
+            <option value="star">Star</option>
+            <option value="heart">Heart</option>
+            <option value="check">Checkmark</option>
+            <option value="spiral">Spiral</option>
+          </select>
+          <label>Color</label>
+          <select id="add-color">
+            <option value="yellow">Yellow</option>
+            <option value="green">Green</option>
+            <option value="pink">Pink</option>
+            <option value="blue">Blue</option>
+            <option value="orange">Orange</option>
+            <option value="purple">Purple</option>
+          </select>
+          <label>Angle (degrees)</label>
+          <input type="number" id="add-angle" value="0">
+          <label>Width (%)</label>
+          <input type="number" id="add-width" value="30">
+          <button onclick="addElement()" style="width:100%; margin-top:10px;">Add Element</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="js-modal">
+    <div class="modal">
+      <h2>Load Theme from JS</h2>
+      <textarea id="js-input" placeholder="Paste a theme array from all-the-js-code.html here...
+
+Example:
+[
+  { type: 'dash', color: 'yellow', top: '-8%', left: '-5%', width: '35%', angle: -8 },
+  { type: 'star', color: 'orange', top: '40%', right: '-6%', width: '12%', angle: 15 },
+]"></textarea>
+      <div class="modal-buttons">
+        <button onclick="closeJsModal()">Cancel</button>
+        <button onclick="parseJsAndLoad()" class="success">Load Theme</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const colors = {
+      yellow: '255, 232, 62',
+      green: '91, 233, 92',
+      pink: '255, 100, 185',
+      blue: '100, 180, 255',
+      orange: '255, 165, 80',
+      purple: '180, 130, 255'
+    };
+
+    const colorHex = {
+      yellow: '#ffe83e',
+      green: '#5be95c',
+      pink: '#ff64b9',
+      blue: '#64b4ff',
+      orange: '#ffa550',
+      purple: '#b482ff'
+    };
+
+    // Paper-relative themes (positions are % relative to paper)
+    const themes = {
+      1: [
+        { type: 'dash', color: 'yellow', top: '-10%', left: '5%', width: '38%', angle: -8 },
+        { type: 'dash', color: 'pink', bottom: '-12%', left: '45%', width: '35%', angle: 12 },
+        { type: 'dash', color: 'green', bottom: '-10%', right: '-5%', width: '36%', angle: -5 },
+        { type: 'dash', color: 'blue', top: '-8%', right: '-5%', width: '32%', angle: 7 },
+        { type: 'dash', color: 'purple', top: '-8%', left: '-8%', width: '30%', angle: -15 },
+        { type: 'dash', color: 'orange', top: '-10%', right: '20%', width: '28%', angle: 20 },
+        { type: 'star', color: 'orange', top: '45%', right: '-6%', width: '14%', angle: 15 },
+        { type: 'heart', color: 'pink', top: '25%', left: '-5%', width: '12%', angle: -10 },
+        { type: 'check', color: 'green', bottom: '-3%', right: '10%', width: '10%', angle: 5 },
+        { type: 'spiral', color: 'purple', top: '-6%', left: '42%', width: '12%', angle: -20 },
+      ],
+      2: [
+        { type: 'star', color: 'yellow', bottom: '-8%', left: '45%', width: '16%', angle: 12 },
+        { type: 'heart', color: 'pink', top: '-5%', right: '-3%', width: '14%', angle: -8 },
+        { type: 'check', color: 'green', bottom: '-4%', right: '5%', width: '12%', angle: 5 },
+        { type: 'spiral', color: 'blue', bottom: '-6%', left: '-5%', width: '16%', angle: -15 },
+        { type: 'star', color: 'orange', top: '-6%', left: '48%', width: '11%', angle: -20 },
+        { type: 'heart', color: 'purple', top: '-5%', left: '-4%', width: '12%', angle: 10 },
+      ],
+      3: [
+        { type: 'dash', color: 'yellow', top: '-10%', right: '-5%', width: '34%', angle: 45 },
+        { type: 'dash', color: 'pink', top: '-8%', left: '-5%', width: '32%', angle: -45 },
+        { type: 'dash', color: 'green', bottom: '-10%', left: '-5%', width: '30%', angle: 45 },
+        { type: 'dash', color: 'blue', bottom: '-8%', right: '-5%', width: '34%', angle: -45 },
+        { type: 'dash', color: 'purple', top: '-8%', left: '40%', width: '28%', angle: 30 },
+        { type: 'dash', color: 'orange', bottom: '-8%', left: '42%', width: '28%', angle: -30 },
+      ],
+      4: [
+        { type: 'dash', color: 'yellow', top: '-10%', left: '5%', width: '36%', angle: 3 },
+        { type: 'dash', color: 'pink', top: '-8%', right: '5%', width: '32%', angle: -2 },
+        { type: 'dash', color: 'green', top: '5%', right: '-8%', width: '32%', angle: 85 },
+        { type: 'dash', color: 'blue', bottom: '5%', right: '-8%', width: '30%', angle: 88 },
+        { type: 'dash', color: 'purple', bottom: '-10%', left: '10%', width: '34%', angle: -3 },
+        { type: 'dash', color: 'orange', bottom: '-8%', right: '10%', width: '32%', angle: 2 },
+        { type: 'dash', color: 'yellow', top: '5%', left: '-8%', width: '30%', angle: 92 },
+        { type: 'dash', color: 'green', bottom: '5%', left: '-8%', width: '28%', angle: 87 },
+      ],
+      5: [
+        { type: 'dash', color: 'blue', bottom: '-8%', left: '-10%', width: '38%', angle: 85 },
+        { type: 'dash', color: 'blue', top: '-8%', left: '-8%', width: '35%', angle: 92 },
+        { type: 'dash', color: 'blue', bottom: '-5%', left: '20%', width: '36%', angle: 88 },
+        { type: 'dash', color: 'blue', top: '-10%', right: '-5%', width: '40%', angle: 93 },
+        { type: 'dash', color: 'blue', top: '-5%', right: '-8%', width: '36%', angle: 87 },
+        { type: 'dash', color: 'blue', bottom: '-8%', right: '-8%', width: '38%', angle: 90 },
+      ],
+      6: [
+        { type: 'dash', color: 'yellow', top: '-12%', left: '-5%', width: '36%', angle: -6 },
+        { type: 'dash', color: 'orange', top: '-10%', right: '-5%', width: '34%', angle: 8 },
+        { type: 'dash', color: 'pink', bottom: '-10%', right: '10%', width: '35%', angle: -10 },
+        { type: 'dash', color: 'yellow', bottom: '-8%', left: '15%', width: '32%', angle: 12 },
+        { type: 'dash', color: 'orange', top: '50%', right: '-8%', width: '30%', angle: 75 },
+        { type: 'dash', color: 'pink', top: '60%', left: '-8%', width: '28%', angle: 82 },
+        { type: 'star', color: 'orange', top: '-6%', left: '42%', width: '12%', angle: 15 },
+      ],
+      7: [
+        { type: 'dash', color: 'blue', top: '-12%', left: '-3%', width: '38%', angle: -5 },
+        { type: 'dash', color: 'green', top: '-10%', right: '5%', width: '35%', angle: 7 },
+        { type: 'dash', color: 'purple', bottom: '-12%', right: '-5%', width: '36%', angle: -8 },
+        { type: 'dash', color: 'blue', bottom: '-8%', left: '-3%', width: '34%', angle: 10 },
+        { type: 'dash', color: 'green', top: '35%', right: '-8%', width: '32%', angle: 78 },
+        { type: 'dash', color: 'purple', top: '40%', left: '-8%', width: '30%', angle: 85 },
+        { type: 'spiral', color: 'blue', bottom: '-6%', left: '40%', width: '14%', angle: -12 },
+      ],
+      8: [
+        { type: 'star', color: 'yellow', top: '-4%', left: '-3%', width: '9%', angle: 5 },
+        { type: 'heart', color: 'pink', top: '-4%', right: '5%', width: '8%', angle: -12 },
+        { type: 'check', color: 'green', top: '20%', right: '-4%', width: '7%', angle: 8 },
+        { type: 'spiral', color: 'blue', bottom: '-4%', left: '-3%', width: '9%', angle: -5 },
+        { type: 'star', color: 'orange', bottom: '-4%', right: '5%', width: '8%', angle: 20 },
+        { type: 'heart', color: 'purple', top: '-5%', left: '40%', width: '8%', angle: -18 },
+        { type: 'dash', color: 'yellow', bottom: '-8%', left: '20%', width: '20%', angle: 15 },
+        { type: 'dash', color: 'pink', bottom: '-6%', right: '25%', width: '18%', angle: -20 },
+        { type: 'dash', color: 'green', top: '-6%', left: '15%', width: '20%', angle: 8 },
+        { type: 'dash', color: 'blue', top: '-5%', right: '20%', width: '18%', angle: -12 },
+      ],
+      9: [
+        { type: 'dash', color: 'yellow', top: '-8%', left: '45%', width: '30%', angle: 0 },
+        { type: 'dash', color: 'pink', top: '-5%', right: '-5%', width: '28%', angle: 60 },
+        { type: 'dash', color: 'green', top: '40%', right: '-8%', width: '30%', angle: 90 },
+        { type: 'dash', color: 'blue', bottom: '-5%', right: '-3%', width: '28%', angle: 120 },
+        { type: 'dash', color: 'purple', bottom: '-8%', left: '42%', width: '32%', angle: 180 },
+        { type: 'dash', color: 'orange', bottom: '-3%', left: '-5%', width: '28%', angle: 240 },
+        { type: 'dash', color: 'yellow', top: '45%', left: '-8%', width: '30%', angle: 270 },
+        { type: 'dash', color: 'pink', top: '-5%', left: '-3%', width: '28%', angle: 300 },
+      ],
+      10: [
+        { type: 'dash', color: 'yellow', top: '-10%', left: '-5%', width: '35%', angle: -5 },
+        { type: 'dash', color: 'pink', top: '-8%', left: '50%', width: '32%', angle: 3 },
+        { type: 'dash', color: 'green', top: '-10%', right: '-5%', width: '34%', angle: -8 },
+        { type: 'star', color: 'orange', bottom: '-4%', left: '20%', width: '12%', angle: 15 },
+        { type: 'heart', color: 'purple', bottom: '-4%', right: '25%', width: '10%', angle: -10 },
+        { type: 'dash', color: 'blue', top: '30%', left: '-8%', width: '26%', angle: 85 },
+        { type: 'dash', color: 'orange', top: '30%', right: '-8%', width: '24%', angle: 88 },
+      ],
+      11: [
+        { type: 'dash', color: 'blue', top: '-12%', left: '-5%', width: '36%', angle: 5 },
+        { type: 'dash', color: 'green', top: '-10%', left: '40%', width: '34%', angle: -3 },
+        { type: 'dash', color: 'purple', top: '-10%', right: '-3%', width: '32%', angle: 7 },
+        { type: 'spiral', color: 'pink', bottom: '-5%', left: '22%', width: '14%', angle: 20 },
+        { type: 'check', color: 'yellow', bottom: '-4%', right: '20%', width: '11%', angle: -5 },
+        { type: 'dash', color: 'orange', top: '60%', left: '-8%', width: '28%', angle: 82 },
+        { type: 'dash', color: 'pink', top: '65%', right: '-6%', width: '26%', angle: 92 },
+      ],
+      12: [
+        { type: 'dash', color: 'yellow', top: '-8%', right: '-5%', width: '32%', angle: 35 },
+        { type: 'dash', color: 'pink', top: '-8%', left: '-5%', width: '32%', angle: -35 },
+        { type: 'dash', color: 'green', bottom: '-8%', right: '-3%', width: '32%', angle: -35 },
+        { type: 'dash', color: 'blue', bottom: '-8%', left: '-5%', width: '32%', angle: 35 },
+        { type: 'star', color: 'orange', top: '-4%', left: '-3%', width: '10%', angle: 10 },
+        { type: 'star', color: 'purple', top: '-5%', right: '-2%', width: '10%', angle: -10 },
+        { type: 'heart', color: 'pink', bottom: '-3%', left: '-2%', width: '9%', angle: 15 },
+        { type: 'heart', color: 'blue', bottom: '-3%', right: '-1%', width: '9%', angle: -15 },
+      ],
+      13: [
+        { type: 'dash', color: 'pink', top: '-8%', left: '-5%', width: '30%', angle: 15 },
+        { type: 'dash', color: 'orange', top: '20%', left: '-6%', width: '28%', angle: 10 },
+        { type: 'dash', color: 'yellow', bottom: '-5%', left: '-5%', width: '27%', angle: 5 },
+        { type: 'dash', color: 'green', bottom: '-8%', left: '12%', width: '28%', angle: -5 },
+        { type: 'dash', color: 'blue', top: '-8%', right: '-3%', width: '30%', angle: -15 },
+        { type: 'dash', color: 'purple', top: '15%', right: '-5%', width: '29%', angle: -10 },
+        { type: 'dash', color: 'pink', bottom: '-5%', right: '-3%', width: '27%', angle: -5 },
+        { type: 'dash', color: 'orange', bottom: '-8%', right: '15%', width: '28%', angle: 5 },
+      ],
+    };
+
+    let currentTheme = 1;
+    let elements = [];
+    let selectedElement = null;
+    let isDragging = false;
+    let dragOffset = { x: 0, y: 0 };
+
+    function createDashSVG(color, angle) {
+      const rgb = colors[color];
+      return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 120'><defs><linearGradient id='g' x1='0%' y1='50%' x2='100%' y2='50%'><stop offset='0%' stop-color='rgba(${rgb}, 0.7)'/><stop offset='50%' stop-color='rgba(${rgb}, 0.3)'/><stop offset='100%' stop-color='rgba(${rgb}, 0.65)'/></linearGradient></defs><rect x='0' y='0' width='500' height='120' rx='8' fill='url(#g)' transform='rotate(${angle} 250 60)'/></svg>`)}`;
+    }
+
+    function createShapeSVG(type, color, angle) {
+      const rgb = colors[color];
+      const paths = {
+        star: "M40 5 L47 30 L73 30 L52 48 L60 73 L40 57 L20 73 L28 48 L7 30 L33 30 Z",
+        heart: "M40 70 C10 45 0 25 20 10 C35 0 40 15 40 20 C40 15 45 0 60 10 C80 25 70 45 40 70",
+        check: "M5 35 L30 60 L75 10",
+        spiral: "M40 40 C40 30 50 25 55 35 C60 45 50 55 40 55 C25 55 20 40 25 28 C30 15 50 10 62 25 C75 40 65 65 40 65"
+      };
+      const path = paths[type] || paths.star;
+      const width = 80;
+      const height = type === 'heart' ? 75 : (type === 'check' ? 70 : 80);
+      return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${width} ${height}'><defs><linearGradient id='g' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='rgba(${rgb}, 0.7)'/><stop offset='50%' stop-color='rgba(${rgb}, 0.3)'/><stop offset='100%' stop-color='rgba(${rgb}, 0.6)'/></linearGradient></defs><path d='${path}' fill='none' stroke='url(#g)' stroke-width='8' stroke-linecap='round' stroke-linejoin='round' transform='rotate(${angle} ${width * 0.5} ${height * 0.5})'/></svg>`)}`;
+    }
+
+    function loadTheme(themeNum) {
+      currentTheme = themeNum;
+      elements = JSON.parse(JSON.stringify(themes[themeNum]));
+      renderElements();
+      updateOutput();
+    }
+
+    function getPaperRect() {
+      const slide = document.getElementById('slide');
+      const slideRect = slide.getBoundingClientRect();
+      return {
+        left: slideRect.left + slideRect.width * 0.04,
+        top: slideRect.top + slideRect.height * 0.06,
+        width: slideRect.width * 0.92,
+        height: slideRect.height * 0.86
+      };
+    }
+
+    function renderElements() {
+      const slide = document.getElementById('slide');
+      slide.querySelectorAll('.dash-element').forEach(el => el.remove());
+
+      const paperRect = getPaperRect();
+      const slideRect = slide.getBoundingClientRect();
+
+      elements.forEach((el, index) => {
+        const div = document.createElement('div');
+        div.className = 'dash-element';
+        div.dataset.index = index;
+
+        // Width is percentage of paper width
+        const widthPct = parseFloat(el.width) || 30;
+        const widthPx = (widthPct / 100) * paperRect.width;
+
+        // Aspect ratio for dashes vs shapes
+        const aspectRatio = el.type === 'dash' ? (500 / 120) : (el.type === 'heart' ? (80 / 75) : 1);
+        const heightPx = widthPx / aspectRatio;
+
+        div.style.width = widthPx + 'px';
+        div.style.height = heightPx + 'px';
+
+        // Calculate position relative to paper
+        let leftPx, topPx;
+
+        if (el.left !== undefined) {
+          leftPx = (parseFloat(el.left) / 100) * paperRect.width + (paperRect.left - slideRect.left);
+        } else if (el.right !== undefined) {
+          leftPx = paperRect.width - (parseFloat(el.right) / 100) * paperRect.width - widthPx + (paperRect.left - slideRect.left);
+        } else {
+          leftPx = (paperRect.left - slideRect.left);
+        }
+
+        if (el.top !== undefined) {
+          topPx = (parseFloat(el.top) / 100) * paperRect.height + (paperRect.top - slideRect.top);
+        } else if (el.bottom !== undefined) {
+          topPx = paperRect.height - (parseFloat(el.bottom) / 100) * paperRect.height - heightPx + (paperRect.top - slideRect.top);
+        } else {
+          topPx = (paperRect.top - slideRect.top);
+        }
+
+        div.style.left = leftPx + 'px';
+        div.style.top = topPx + 'px';
+
+        if (el.type === 'dash') {
+          div.style.backgroundImage = `url("${createDashSVG(el.color, el.angle || 0)}")`;
+        } else {
+          div.style.backgroundImage = `url("${createShapeSVG(el.type, el.color, el.angle || 0)}")`;
+        }
+        div.style.backgroundSize = 'contain';
+        div.style.backgroundRepeat = 'no-repeat';
+        div.style.backgroundPosition = 'center';
+
+        div.addEventListener('mousedown', startDrag);
+        div.addEventListener('click', (e) => selectElement(index, e));
+
+        slide.appendChild(div);
+      });
+    }
+
+    function selectElement(index, e) {
+      if (e) e.stopPropagation();
+      selectedElement = index;
+      document.querySelectorAll('.dash-element').forEach((el, i) => {
+        el.classList.toggle('selected', i === index);
+      });
+      updateElementInfo();
+    }
+
+    function updateElementInfo() {
+      const info = document.getElementById('element-info');
+      if (selectedElement === null) {
+        info.innerHTML = '<p>Click an element to see its properties</p>';
+        return;
+      }
+      const el = elements[selectedElement];
+      const posStr = [];
+      if (el.top !== undefined) posStr.push(`top: ${el.top}`);
+      if (el.bottom !== undefined) posStr.push(`bottom: ${el.bottom}`);
+      if (el.left !== undefined) posStr.push(`left: ${el.left}`);
+      if (el.right !== undefined) posStr.push(`right: ${el.right}`);
+
+      info.innerHTML = `
+        <p><span class="color-dot" style="background:${colorHex[el.color]}"></span><strong>${el.type}</strong> (${el.color})</p>
+        <p>Position: ${posStr.join(', ')}</p>
+        <p>Width: ${el.width} | Angle: ${el.angle || 0}°</p>
+        <button onclick="deleteSelected()" class="danger" style="margin-top:10px;width:100%">Delete Element</button>
+      `;
+    }
+
+    function deleteSelected() {
+      if (selectedElement !== null) {
+        elements.splice(selectedElement, 1);
+        selectedElement = null;
+        renderElements();
+        updateOutput();
+        updateElementInfo();
+      }
+    }
+
+    function startDrag(e) {
+      const index = parseInt(e.target.dataset.index);
+      selectElement(index);
+      isDragging = true;
+      e.target.classList.add('dragging');
+
+      const rect = e.target.getBoundingClientRect();
+      dragOffset.x = e.clientX - rect.left;
+      dragOffset.y = e.clientY - rect.top;
+
+      document.addEventListener('mousemove', drag);
+      document.addEventListener('mouseup', stopDrag);
+    }
+
+    function drag(e) {
+      if (!isDragging || selectedElement === null) return;
+
+      const slide = document.getElementById('slide');
+      const slideRect = slide.getBoundingClientRect();
+      const paperRect = getPaperRect();
+      const el = elements[selectedElement];
+
+      const widthPct = parseFloat(el.width) || 30;
+      const widthPx = (widthPct / 100) * paperRect.width;
+      const aspectRatio = el.type === 'dash' ? (500 / 120) : (el.type === 'heart' ? (80 / 75) : 1);
+      const heightPx = widthPx / aspectRatio;
+
+      // Calculate pixel position relative to slide
+      const leftPx = e.clientX - slideRect.left - dragOffset.x;
+      const topPx = e.clientY - slideRect.top - dragOffset.y;
+
+      // Convert to paper-relative percentages
+      const paperLeftPx = paperRect.left - slideRect.left;
+      const paperTopPx = paperRect.top - slideRect.top;
+
+      // Determine if closer to left/right and top/bottom
+      const leftPct = ((leftPx - paperLeftPx) / paperRect.width) * 100;
+      const rightPct = ((paperRect.width - (leftPx - paperLeftPx) - widthPx) / paperRect.width) * 100;
+      const topPct = ((topPx - paperTopPx) / paperRect.height) * 100;
+      const bottomPct = ((paperRect.height - (topPx - paperTopPx) - heightPx) / paperRect.height) * 100;
+
+      // Use left/right based on which side is closer
+      if (Math.abs(leftPct) < Math.abs(rightPct)) {
+        el.left = Math.round(leftPct) + '%';
+        delete el.right;
+      } else {
+        el.right = Math.round(rightPct) + '%';
+        delete el.left;
+      }
+
+      // Use top/bottom based on which side is closer
+      if (Math.abs(topPct) < Math.abs(bottomPct)) {
+        el.top = Math.round(topPct) + '%';
+        delete el.bottom;
+      } else {
+        el.bottom = Math.round(bottomPct) + '%';
+        delete el.top;
+      }
+
+      // Update visual position
+      const domEl = document.querySelector(`[data-index="${selectedElement}"]`);
+      domEl.style.left = leftPx + 'px';
+      domEl.style.top = topPx + 'px';
+
+      updateOutput();
+      updateElementInfo();
+    }
+
+    function stopDrag() {
+      isDragging = false;
+      document.querySelectorAll('.dash-element').forEach(el => el.classList.remove('dragging'));
+      document.removeEventListener('mousemove', drag);
+      document.removeEventListener('mouseup', stopDrag);
+    }
+
+    function updateOutput() {
+      let js = `'theme-slide${currentTheme}': [\n`;
+
+      elements.forEach((el, i) => {
+        const parts = [`type: '${el.type}'`, `color: '${el.color}'`];
+
+        if (el.top !== undefined) parts.push(`top: '${el.top}'`);
+        if (el.bottom !== undefined) parts.push(`bottom: '${el.bottom}'`);
+        if (el.left !== undefined) parts.push(`left: '${el.left}'`);
+        if (el.right !== undefined) parts.push(`right: '${el.right}'`);
+        parts.push(`width: '${el.width}'`);
+        if (el.angle) parts.push(`angle: ${el.angle}`);
+
+        js += `  { ${parts.join(', ')} }`;
+        js += i < elements.length - 1 ? ',\n' : '\n';
+      });
+
+      js += `],`;
+
+      document.getElementById('js-output').textContent = js;
+    }
+
+    function copyToClipboard() {
+      const text = document.getElementById('js-output').textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        alert('JavaScript copied to clipboard!');
+      });
+    }
+
+    function resetPositions() {
+      if (confirm('Reset all positions to defaults?')) {
+        loadTheme(currentTheme);
+      }
+    }
+
+    function addElement() {
+      const type = document.getElementById('add-type').value;
+      const color = document.getElementById('add-color').value;
+      const angle = parseInt(document.getElementById('add-angle').value) || 0;
+      const width = document.getElementById('add-width').value + '%';
+
+      const newEl = {
+        type,
+        color,
+        top: '50%',
+        left: '50%',
+        width,
+        angle
+      };
+
+      elements.push(newEl);
+      renderElements();
+      updateOutput();
+      selectElement(elements.length - 1);
+    }
+
+    // JS Modal Functions
+    function openJsModal() {
+      document.getElementById('js-modal').classList.add('active');
+    }
+
+    function closeJsModal() {
+      document.getElementById('js-modal').classList.remove('active');
+    }
+
+    function parseJsAndLoad() {
+      const jsInput = document.getElementById('js-input').value;
+
+      try {
+        // Try to parse as JSON (with some cleanup)
+        let cleaned = jsInput
+          .replace(/'/g, '"')
+          .replace(/(\w+):/g, '"$1":')
+          .replace(/,\s*]/g, ']')
+          .replace(/,\s*}/g, '}');
+
+        // Extract just the array part if it includes the theme key
+        const arrayMatch = cleaned.match(/\[[\s\S]*\]/);
+        if (arrayMatch) {
+          cleaned = arrayMatch[0];
+        }
+
+        const parsed = JSON.parse(cleaned);
+
+        if (Array.isArray(parsed)) {
+          elements = parsed;
+          renderElements();
+          updateOutput();
+          closeJsModal();
+          alert('Theme loaded successfully!');
+        } else {
+          throw new Error('Not an array');
+        }
+      } catch (err) {
+        alert('Failed to parse JavaScript. Make sure you paste a valid theme array.\n\nError: ' + err.message);
+      }
+    }
+
+    // Initialize
+    document.getElementById('theme-select').addEventListener('change', (e) => {
+      loadTheme(parseInt(e.target.value));
+    });
+
+    document.getElementById('slide').addEventListener('click', (e) => {
+      if (e.target.id === 'slide' || e.target.classList.contains('paper')) {
+        selectedElement = null;
+        document.querySelectorAll('.dash-element').forEach(el => el.classList.remove('selected'));
+        updateElementInfo();
+      }
+    });
+
+    // Close modal on escape key
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeJsModal();
+    });
+
+    // Close modal on overlay click
+    document.getElementById('js-modal').addEventListener('click', (e) => {
+      if (e.target.classList.contains('modal-overlay')) closeJsModal();
+    });
+
+    window.addEventListener('resize', renderElements);
+
+    loadTheme(1);
+  </script>
+</body>
+</html>

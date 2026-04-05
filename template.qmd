@@ -1,0 +1,84 @@
+---
+format:
+  highlighter-theme-revealjs: default
+---
+
+## Text Highlights {.theme-slide1}
+
+Use `.highlight` with a color modifier to mark up text:
+
+[important]{.highlight .mark-yellow}, [concept]{.highlight .mark-green}, [warning]{.highlight .mark-pink}
+
+[note]{.highlight .mark-blue}, [action]{.highlight .mark-orange}, [aside]{.highlight .mark-purple}
+
+[circled]{.highlight .mark-circle}
+
+## Standalone Components {.theme-slide6}
+
+Dashes:
+
+::: {.dash .yellow}
+:::
+
+::: {.dash .pink .vertical}
+:::
+
+::: {.dash .blue .diagonal}
+:::
+
+## More Components {.theme-slide7}
+
+Curve (half-circle):
+
+::: {.curve .green}
+:::
+
+Arc (elliptical):
+
+::: {.arc .orange}
+:::
+
+::: {.arc .purple .flip}
+:::
+
+## Shape & Circle {.theme-slide2}
+
+Circle with SVG:
+
+::: {.circle .blue}
+<svg viewBox="0 0 100 100">
+  <circle cx="50" cy="50" r="42" fill="none" stroke-width="10"/>
+</svg>
+:::
+
+Custom shape:
+
+::: {.shape .pink}
+<svg width="80" height="75" viewBox="0 0 80 75">
+  <path d="M40 70 C10 45 0 25 20 10 C35 0 40 15 40 20 C40 15 45 0 60 10 C80 25 70 45 40 70"/>
+</svg>
+:::
+
+## Slide Themes
+
+Apply `.theme-slide1` through `.theme-slide13` to any slide for decorative edge decorations.
+
+| Class            | Name              |
+|------------------|-------------------|
+| `.theme-slide1`  | Scattered Dashes  |
+| `.theme-slide2`  | Shapes Only       |
+| `.theme-slide3`  | Diagonal Pattern  |
+| `.theme-slide4`  | Frame Border      |
+| `.theme-slide5`  | Vertical Emphasis |
+| `.theme-slide6`  | Warm Colors       |
+| `.theme-slide7`  | Cool Colors       |
+| `.theme-slide8`  | Confetti          |
+| `.theme-slide9`  | Circular          |
+| `.theme-slide10` | Top Heavy         |
+| `.theme-slide11` | Bottom Heavy      |
+| `.theme-slide12` | Corners           |
+| `.theme-slide13` | Rainbow Sides     |
+
+## Paperless slide {.paperless}
+
+Add `.paperless` to remove the paper card effect on a specific slide.

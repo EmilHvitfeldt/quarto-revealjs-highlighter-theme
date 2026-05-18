@@ -1,0 +1,27 @@
+$schema: "https://raw.githubusercontent.com/mcanouil/quarto-wizard/main/schema/schema-1.0.json"
+
+classes:
+  highlight:
+    description: "Apply a hand-drawn highlighter effect to inline text. Combine with a color modifier class."
+  mark-yellow:
+    description: "Yellow highlighter color. Use with `.highlight`."
+  mark-green:
+    description: "Green highlighter color. Use with `.highlight`."
+  mark-pink:
+    description: "Pink highlighter color. Use with `.highlight`."
+  mark-blue:
+    description: "Blue highlighter color. Use with `.highlight`."
+  mark-orange:
+    description: "Orange highlighter color. Use with `.highlight`."
+  mark-purple:
+    description: "Purple highlighter color. Use with `.highlight`."
+  mark-circle:
+    description: "Circle/encircle effect. Use with `.highlight`."
+  theme-slide1:
+    description: "Scattered Dashes slide theme — colorful dashes and shapes scattered around edges."
+  theme-slide2:
+    description: "Shapes Only slide theme — stars, hearts, spirals, and checkmarks."
+  theme-slide3:
+    description: "Diagonal Pattern slide theme — all dashes at 45-degree angles."
+  theme-slide4:
+    description: "Frame Border slide theme — dashes arranged around all four edges."

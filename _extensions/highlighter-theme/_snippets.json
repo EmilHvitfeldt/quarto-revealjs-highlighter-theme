@@ -1,0 +1,12 @@
+{
+  "highlighter:text": {
+    "prefix": "highlighter:text",
+    "description": "Inline text with hand-drawn highlighter effect.",
+    "body": "[${1:text}]{.highlight .mark-${2|yellow,green,pink,blue,orange,purple,circle|}}"
+  },
+  "highlighter:slide-theme": {
+    "prefix": "highlighter:slide-theme",
+    "description": "Slide heading with a decorative theme class.",
+    "body": "## ${1:Slide Title} {.theme-slide${2|1,2,3,4|}}"
+  }
+}
